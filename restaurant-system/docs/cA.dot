@@ -1,0 +1,23 @@
+digraph G {
+  rankdir=BT; dpi=170; nodesep=0.3; ranksep=0.55;
+  node [shape=record, fontname="Times", fontsize=13, color="black"];
+  edge [fontname="Times", fontsize=11, color="black"];
+
+  MenuItem [label="{«abstract»\nMenuItem|- id, name, priceCents\l- stock\l|getCategory()*  getPrepMinutes()*\lgetVatRate()*  getDetails()*\ltake(qty)  restock(qty)\l}"];
+  Starter [label="{Starter|5 min, VAT 7%\l}"];
+  Main [label="{MainCourse|15 min, VAT 7%\l}"];
+  Drink [label="{Drink|2 min, VAT 19%\l}"];
+  Dessert [label="{Dessert|4 min, VAT 7%\l}"];
+  Status [label="{«enum»\nOrderStatus|OPEN, PLACED, PREPARING\lSERVED, PAID, CANCELLED\l}"];
+  Order [label="{Order|lines, status\l|addItem()  advance()  cancel()\ltotalCents()  vatIncludedCents()\l}"];
+  Rest [label="{Restaurant|menu, customers, orders\l|createOrder()  addToOrder()\ladvanceOrder()  search()\l}"];
+  Csv [label="{CsvStorage|save()  load()\l}"];
+  Ui [label="{ConsoleApp / DemoRunner}"];
+  Starter -> MenuItem [arrowhead=onormal]; Main -> MenuItem [arrowhead=onormal];
+  Drink -> MenuItem [arrowhead=onormal]; Dessert -> MenuItem [arrowhead=onormal];
+  Order -> MenuItem [label="lines", arrowhead=vee];
+  Order -> Status [arrowhead=vee];
+  Rest -> Order [arrowhead=odiamond];
+  Csv -> Rest [label="reads/writes", arrowhead=vee];
+  Ui -> Rest [label="uses", arrowhead=vee];
+}

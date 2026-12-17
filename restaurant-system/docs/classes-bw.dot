@@ -1,0 +1,45 @@
+digraph G {
+  rankdir=BT; dpi=170; nodesep=0.35; ranksep=0.6;
+  node [shape=record, fontname="Times", fontsize=10, color="black"];
+  edge [fontname="Times", fontsize=9, color="black"];
+
+  MenuItem [label="{«abstract»\nMenuItem|- id, name, priceCents\l- stock\l|getCategory()*  getPrepMinutes()*\lgetVatRate()*  getDetails()*\ltake(qty)  restock(qty)\l}"];
+  Starter [label="{Starter|vegetarian|5 min, VAT 7%\l}"];
+  Main [label="{MainCourse|vegetarian, spice|15 min, VAT 7%\l}"];
+  Drink [label="{Drink|volumeMl, alcoholic|2 min, VAT 19%\l}"];
+  Dessert [label="{Dessert|calories|4 min, VAT 7%\l}"];
+
+  Customer [label="{«abstract»\nCustomer|- id, name\l- totalSpentCents\l|getDiscountPolicy()*\lrecordPurchase(cents)\l}"];
+  Regular [label="{RegularCustomer|NoDiscount\l}"];
+  Loyalty [label="{LoyaltyCustomer|points|10% off, earns points\l}"];
+  Corp [label="{CorporateCustomer|5% off from 80.00\l}"];
+
+  Policy [label="{«interface»\nDiscountPolicy|discountCents(subtotal)\ldescribe()\l}"];
+  No [label="{NoDiscount}"];
+  Pct [label="{PercentDiscount}"];
+  Bulk [label="{BulkDiscount}"];
+
+  Status [label="{«enum»\nOrderStatus|OPEN, PLACED, PREPARING\lSERVED, PAID, CANCELLED\l|next()  canCancel()\l}"];
+  Order [label="{Order|lines, status\l|addItem()  advance()  cancel()\ltotalCents()  vatIncludedCents()\l}"];
+  Rest [label="{Restaurant|menu, customers, orders\l|createOrder()  addToOrder()\ladvanceOrder()  search()\lgrossSalesByCategory()\l}"];
+  Csv [label="{CsvStorage|save()  load()\l}"];
+  Ui [label="{ConsoleApp / DemoRunner}"];
+
+  Starter -> MenuItem [arrowhead=onormal];
+  Main -> MenuItem [arrowhead=onormal];
+  Drink -> MenuItem [arrowhead=onormal];
+  Dessert -> MenuItem [arrowhead=onormal];
+  Regular -> Customer [arrowhead=onormal];
+  Loyalty -> Customer [arrowhead=onormal];
+  Corp -> Customer [arrowhead=onormal];
+  No -> Policy [arrowhead=onormal, style=dashed];
+  Pct -> Policy [arrowhead=onormal, style=dashed];
+  Bulk -> Policy [arrowhead=onormal, style=dashed];
+  Customer -> Policy [label="uses", arrowhead=vee];
+  Order -> Customer [label="customer", arrowhead=vee];
+  Order -> MenuItem [label="lines", arrowhead=vee];
+  Order -> Status [arrowhead=vee];
+  Rest -> Order [arrowhead=odiamond];
+  Csv -> Rest [label="reads/writes", arrowhead=vee];
+  Ui -> Rest [label="uses", arrowhead=vee];
+}

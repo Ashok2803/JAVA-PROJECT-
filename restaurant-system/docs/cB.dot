@@ -1,0 +1,15 @@
+digraph G {
+  rankdir=BT; dpi=170; nodesep=0.3; ranksep=0.55;
+  node [shape=record, fontname="Times", fontsize=13, color="black"];
+  edge [fontname="Times", fontsize=11, color="black"];
+
+  Customer [label="{«abstract»\nCustomer|- id, name\l- totalSpentCents\l|getDiscountPolicy()*\lrecordPurchase(cents)\l}"];
+  Regular [label="{RegularCustomer}"];
+  Loyalty [label="{LoyaltyCustomer|points\l}"];
+  Corp [label="{CorporateCustomer}"];
+  Policy [label="{«interface»\nDiscountPolicy|discountCents(subtotal)\ldescribe()\l}"];
+  No [label="{NoDiscount}"]; Pct [label="{PercentDiscount}"]; Bulk [label="{BulkDiscount}"];
+  Regular -> Customer [arrowhead=onormal]; Loyalty -> Customer [arrowhead=onormal]; Corp -> Customer [arrowhead=onormal];
+  No -> Policy [arrowhead=onormal, style=dashed]; Pct -> Policy [arrowhead=onormal, style=dashed]; Bulk -> Policy [arrowhead=onormal, style=dashed];
+  Customer -> Policy [label="uses", arrowhead=vee];
+}

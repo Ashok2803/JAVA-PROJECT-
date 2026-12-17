@@ -1,0 +1,88 @@
+
+=== 1. Menu (four item types listed through one base type) ===
+[S1] Starter     Tomato Soup             6.50  vegetarian               stock 20
+[S2] Starter     Prawn Cocktail          8.90  contains meat/fish       stock 20
+[M1] Main course Margherita Pizza       11.90  vegetarian, spice 0      stock 20
+[M2] Main course Beef Burger            14.90  meat/fish, spice 1       stock 30
+[M3] Main course Grilled Salmon         18.90  meat/fish, spice 0       stock 2
+[D1] Drink       Cola                    3.90  400 ml                   stock 40
+[D2] Drink       House Wine              5.90  250 ml, alcoholic        stock 20
+[T1] Dessert     Tiramisu                7.20  450 kcal                 stock 20
+[T2] Dessert     Ice Cream               5.50  280 kcal                 stock 20
+Items per category: {Dessert=2, Drink=2, Main course=3, Starter=2}
+
+=== 2. Search for "vegetarian" ===
+[M1] Main course Margherita Pizza       11.90  vegetarian, spice 0      stock 20
+[S1] Starter     Tomato Soup             6.50  vegetarian               stock 20
+
+=== 3. Same basket, three customer types (polymorphic discounts) ===
+Order O001  Alice Becker (Regular)  status OPEN
+   4 x Beef Burger                           59.60
+   4 x Cola                                  15.60
+   2 x Tiramisu                              14.40
+  Subtotal                                    89.60
+  Discount (no discount)                       0.00
+  TOTAL                                       89.60
+  incl. VAT                                    7.33
+  Ready about 15 min after placing
+
+Order O002  Ben Fischer (Loyalty)  status OPEN
+   4 x Beef Burger                           59.60
+   4 x Cola                                  15.60
+   2 x Tiramisu                              14.40
+  Subtotal                                    89.60
+  Discount (10% discount)                     -8.96
+  TOTAL                                       80.64
+  incl. VAT                                    6.60
+  Ready about 15 min after placing
+
+Order O003  Meyer GmbH (Corporate)  status OPEN
+   4 x Beef Burger                           59.60
+   4 x Cola                                  15.60
+   2 x Tiramisu                              14.40
+  Subtotal                                    89.60
+  Discount (5% off orders from 80.00)         -4.48
+  TOTAL                                       85.12
+  incl. VAT                                    6.97
+  Ready about 15 min after placing
+
+
+=== 4. Order life cycle for O002 (Ben, loyalty customer) ===
+[C2] Loyalty   Ben Fischer        spent     0.00  10% discount  points 0
+-> PLACED
+-> PREPARING
+-> SERVED
+-> PAID
+[C2] Loyalty   Ben Fischer        spent    80.64  10% discount  points 80
+
+=== 5. Business rules raise custom exceptions ===
+OutOfStockException: Not enough Grilled Salmon: requested 3, available 2
+ItemNotFoundException: Menu item not found: M9
+ItemNotFoundException: Order not found: O999
+InvalidOrderStateException: Order O002 is PAID; items can only be added while OPEN
+InvalidOrderStateException: Order O002 is PAID and cannot advance
+InvalidOrderStateException: Order O004 is empty and cannot be placed
+InvalidOrderStateException: Order O001 is PREPARING and can no longer be cancelled
+
+=== 6. Cancelling returns reserved stock ===
+Grilled Salmon stock before: 2
+After adding 2 to O005:  0
+After cancelling:        2
+
+=== 7. Pay the remaining orders and report ===
+O001  PAID       Regular   total 89.60
+O002  PAID       Loyalty   total 80.64
+O003  PAID       Corporate total 85.12
+O004  OPEN       Regular   total 0.00
+O005  CANCELLED  Regular   total 37.80
+Gross sales Dessert         43.20
+Gross sales Drink           46.80
+Gross sales Main course    178.80
+Revenue after discounts: 255.36
+
+=== 8. Save to CSV and reload ===
+Reloaded menu items: 9, customers: 3
+[C1] Regular   Alice Becker       spent    89.60  no discount
+[C2] Loyalty   Ben Fischer        spent    80.64  10% discount  points 80
+[C3] Corporate Meyer GmbH         spent    85.12  5% off orders from 80.00
+Burger stock after reload: 18

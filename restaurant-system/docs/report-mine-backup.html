@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Restaurant Ordering System - Project Report</title>
+<style>
+  body { font-family: "Liberation Serif","Times New Roman",serif; font-size: 11.5pt; line-height: 1.4; color: #000; }
+  h1 { font-size: 20pt; margin: 0 0 4px 0; font-weight: bold; }
+  h2 { font-size: 14pt; margin-top: 20px; margin-bottom: 4px; page-break-after: avoid; }
+  h3 { font-size: 12pt; font-style: italic; margin-bottom: 3px; page-break-after: avoid; }
+  p { margin: 5px 0; text-align: left; }
+  .sub { font-size: 12pt; margin-bottom: 12px; }
+  table.info { border-collapse: collapse; width: 100%; margin: 8px 0; }
+  table.info td { border: 1px solid #000; padding: 4px 8px; }
+  table.info td.k { width: 28%; font-weight: bold; }
+  .ph { }
+  table.data { border-collapse: collapse; width: 100%; font-size: 10.5pt; margin: 8px 0; }
+  table.data th { border: 1px solid #000; padding: 4px 6px; text-align: left; background: #eee; }
+  table.data td { border: 1px solid #000; padding: 4px 6px; vertical-align: top; }
+  pre { font-family: "Liberation Mono","Courier New",monospace; font-size: 8.3pt; line-height: 1.25; background: #fff; border: 1px solid #888; padding: 5px 7px; margin: 6px 0; white-space: pre-wrap; page-break-inside: avoid; }
+  code { font-family: "Liberation Mono","Courier New",monospace; font-size: 10pt; }
+  img { max-width: 100%; }
+  .fig { text-align: center; margin: 8px 0; page-break-inside: avoid; }
+  .cap { font-size: 10pt; font-style: italic; text-align: center; margin-top: 2px; }
+  ul { margin: 4px 0 4px 20px; padding: 0; } li { margin: 2px 0; }
+</style></head><body>
+
+<h1>Restaurant Ordering System</h1>
+<div class="sub">Object-Oriented Programming in Java &ndash; Project Report</div>
+
+<table class="info">
+<tr><td class="k">Student name</td><td><span>Ashok Prajapati</span></td></tr>
+<tr><td class="k">Student ID</td><td><span>GH1048655</span></td></tr>
+<tr><td class="k">GitHub repository</td><td><span>[PASTE GITHUB URL]</span></td></tr>
+</table>
+
+<h2>1. Introduction</h2>
+<p>This project is a console application that manages a restaurant's menu, customers and orders. Restaurant ordering suits object-oriented design because it combines families of related things (starters, main courses, drinks, desserts; regular, loyalty and corporate customers) with rules that differ by family: preparation time and VAT rate depend on the dish, and the discount depends on the customer. An order also has a life cycle with strict rules about what may happen in each state. These differences map directly onto inheritance, polymorphism, interfaces and state modelling.</p>
+<p>The objectives were to: (1) apply abstraction, inheritance, polymorphism, interfaces and encapsulation in a design where each is justified by a real rule; (2) model business failures with custom exceptions; (3) handle money correctly; (4) persist data between runs; (5) verify behaviour with automated tests. The application uses only the JDK, so anyone with Java 17 or newer can build and run it without a build tool or downloads.</p>
+
+<h2>2. System Architecture</h2>
+<p>The application has four layers with one-directional dependencies (Figure 1). The <b>model</b> package holds domain objects and knows nothing about storage or display. The <b>service</b> package (<code>Restaurant</code>) owns the collections and enforces the business rules. The <b>storage</b> package (<code>CsvStorage</code>) converts a <code>Restaurant</code> to and from files. The <b>ui</b> package (<code>ConsoleApp</code>, <code>DemoRunner</code>) talks only to <code>Restaurant</code>. Because rules live below the UI, a GUI or web front end could reuse the service unchanged.</p>
+<div class="fig"><img src="classes.png" style="width:100%"><div class="cap">Figure 1: Class diagram (* = abstract method; hollow triangle = inheritance; dashed = implements; diamond = aggregation).</div></div>
+<p>The project has no database or GUI. A console interface let the effort go into the object model, and CSV files were chosen over a database because the data is small and plain text is easy to inspect and test. The cost of that choice is discussed in Section 6.</p>
+
+<h2>3. Implementation</h2>
+<h3>3.1 Development life cycle</h3>
+<p>Work followed four short iterations. <b>Requirements</b>: list the nouns (menu item, customer, order) and the rules (stock, discounts, VAT, allowed state changes). <b>Design</b>: decide which rules vary by type and so belong in subclasses or strategies, and which are shared and belong in a base class or the service. <b>Implementation</b>: model first, then service, storage and UI, compiling after each step. <b>Verification</b>: write tests for each rule, then a scripted demo with no clock or randomness so the results can be reproduced for this report and the video.</p>
+
+<h3>3.2 OOP principles applied</h3>
+<p><b>Abstraction and inheritance.</b> <code>MenuItem</code> is abstract and holds what every dish shares: id, name, price, stock. <code>Starter</code>, <code>MainCourse</code>, <code>Drink</code> and <code>Dessert</code> extend it and add their own fields (spice level, volume, calories). <code>Customer</code> is abstract with three subclasses. Neither base class can be instantiated, which is correct: there is no such thing as a generic dish.</p>
+<p><b>Polymorphism.</b> Each item answers abstract methods for its category, preparation time, VAT rate and details. <code>Order</code> uses them without ever checking a type:</p>
+<pre>public int estimatedPrepMinutes() {          // slowest item decides
+    return lines.stream().mapToInt(l -&gt; l.getItem().getPrepMinutes()).max().orElse(0);
+}
+// Drink.getPrepMinutes() = 2, Dessert = 4, Starter = 5, MainCourse = 15</pre>
+<p>Adding a new item type such as <code>Pizza</code> needs one new class and no change to <code>Order</code> or <code>Restaurant</code>. I treat that as the main success criterion of the design.</p>
+<p><b>Interface and Strategy pattern.</b> <code>DiscountPolicy</code> declares <code>discountCents(subtotal)</code>. <code>NoDiscount</code>, <code>PercentDiscount</code> and <code>BulkDiscount</code> implement it, and each customer type returns its own policy. <code>Order.discountCents()</code> simply calls <code>customer.getDiscountPolicy()</code>. This keeps pricing rules out of <code>Order</code> and lets the same policy be reused (<code>LoyaltyCustomer</code> and any future customer can both use <code>PercentDiscount</code>). An alternative would be an <code>if</code> on customer type inside <code>Order</code>, which would need editing for every new customer category.</p>
+<p><b>Encapsulation.</b> All fields are private. Stock can change only through <code>take()</code>, which refuses to go below zero, and <code>restock()</code>. <code>Order.getLines()</code> returns an unmodifiable list and <code>OrderLine</code>'s mutator is package-private, so callers cannot alter quantities and bypass stock reservation. Constructors validate arguments (blank names, negative prices, spice level outside 0-3, discount outside 0-100%) and throw <code>IllegalArgumentException</code>.</p>
+<p><b>State machine.</b> <code>OrderStatus</code> is an enum in which each constant knows its successor (<code>OPEN</code> to <code>PLACED</code> to <code>PREPARING</code> to <code>SERVED</code> to <code>PAID</code>) and whether cancelling is still allowed (only <code>OPEN</code> or <code>PLACED</code>). <code>Order.advance()</code> and <code>cancel()</code> consult it, so an illegal move such as paying twice, adding items after placing, or placing an empty order is rejected in one place. Paying calls <code>customer.recordPurchase()</code>, which is overridden by <code>LoyaltyCustomer</code> to award one point per whole euro, another example of polymorphic behaviour.</p>
+<p><b>Exceptions.</b> Business failures are checked exceptions: <code>RestaurantException</code> is the parent, with <code>ItemNotFoundException</code>, <code>OutOfStockException</code> and <code>InvalidOrderStateException</code> below it. Callers must handle them, and <code>ConsoleApp</code> catches the parent once per menu action, prints the message and continues, so mistakes never crash the program. Programmer errors (bad constructor arguments, non-positive quantities) use unchecked exceptions because a caller cannot sensibly recover from them.</p>
+<p><b>Money.</b> All amounts are whole cents in a <code>long</code>. Prices are gross, so VAT is the part contained in the total: for each line, <code>gross - gross / (1 + rate)</code>, scaled down by any discount and rounded once at the end. Using integers removes the accumulating rounding errors that <code>double</code> arithmetic would introduce into totals.</p>
+<p><b>Collections and streams.</b> <code>LinkedHashMap</code> gives O(1) lookup by id and keeps insertion order for listings. The sales report is a stream pipeline: <code>filter(PAID)</code>, <code>flatMap</code> to lines, then <code>groupingBy(category, TreeMap::new, summingLong(...))</code>.</p>
+
+<h3>3.3 Persistence and testing</h3>
+<p><code>CsvStorage</code> writes the menu (including remaining stock), the customers (with total spent and loyalty points) and a ledger of paid orders. Loading rebuilds objects through a <code>switch</code> on a type tag. Open orders are deliberately not stored (see limitations). Instead of JUnit, a dependency-free <code>TestRunner</code> was written so that the project builds with the JDK alone. Its 18 tests cover polymorphic prep time and VAT, each discount policy including the 80.00 threshold boundary, cent-exact totals and VAT, stock reservation and return, every exception type, the full life cycle and illegal transitions, loyalty points, search, the sales report and a CSV round trip.</p>
+
+<h2>4. Results</h2>
+<p>All output below is real, from <code>java -cp out restaurant.Main --demo</code>. There is no clock or randomness in the demo, so the output is identical on every run.</p>
+<h3>4.1 Menu and search</h3>
+<pre>[S1] Starter     Tomato Soup             6.50  vegetarian               stock 20
+[M2] Main course Beef Burger            14.90  meat/fish, spice 1       stock 30
+[M3] Main course Grilled Salmon         18.90  meat/fish, spice 0       stock 2
+[D2] Drink       House Wine              5.90  250 ml, alcoholic        stock 20
+[T1] Dessert     Tiramisu                7.20  450 kcal                 stock 20
+ (9 items in the full output)
+Items per category: {Dessert=2, Drink=2, Main course=3, Starter=2}
+
+=== Search for "vegetarian" ===
+[M1] Main course Margherita Pizza       11.90  vegetarian, spice 0      stock 20
+[S1] Starter     Tomato Soup             6.50  vegetarian               stock 20</pre>
+<p>One loop prints all four types, and each supplies its own details. Search matched on the details text and returned results sorted by name.</p>
+<h3>4.2 Same basket, three customer types</h3>
+<p>Each customer ordered 4 burgers, 4 colas and 2 tiramisu (subtotal 89.60). Only the customer's discount strategy differs:</p>
+<table class="data">
+<tr><th>Customer</th><th>Policy</th><th>Discount</th><th>Total</th><th>VAT included</th></tr>
+<tr><td>Alice (Regular)</td><td>no discount</td><td>0.00</td><td>89.60</td><td>7.33</td></tr>
+<tr><td>Ben (Loyalty)</td><td>10% discount</td><td>-8.96</td><td>80.64</td><td>6.60</td></tr>
+<tr><td>Meyer GmbH (Corporate)</td><td>5% off orders from 80.00</td><td>-4.48</td><td>85.12</td><td>6.97</td></tr>
+</table>
+<p>The VAT figure is checked by hand for the first row: burgers and tiramisu (74.00) at 7% contain 4.84, colas (15.60) at 19% contain 2.49, giving 7.33. The receipt also reports "Ready about 15 min", because the burger is the slowest item.</p>
+<h3>4.3 Life cycle, loyalty points and rule enforcement</h3>
+<pre>[C2] Loyalty   Ben Fischer        spent     0.00  10% discount  points 0
+-&gt; PLACED
+-&gt; PREPARING
+-&gt; SERVED
+-&gt; PAID
+[C2] Loyalty   Ben Fischer        spent    80.64  10% discount  points 80
+
+OutOfStockException: Not enough Grilled Salmon: requested 3, available 2
+ItemNotFoundException: Menu item not found: M9
+ItemNotFoundException: Order not found: O999
+InvalidOrderStateException: Order O002 is PAID; items can only be added while OPEN
+InvalidOrderStateException: Order O002 is PAID and cannot advance
+InvalidOrderStateException: Order O004 is empty and cannot be placed
+InvalidOrderStateException: Order O001 is PREPARING and can no longer be cancelled</pre>
+<p>Paying 80.64 earned Ben 80 points, and each failure produced a specific exception with a readable message. Cancelling an order also returns its stock:</p>
+<pre>Grilled Salmon stock before: 2
+After adding 2 to O005:  0
+After cancelling:        2</pre>
+<h3>4.4 Sales report and persistence</h3>
+<pre>Gross sales Dessert         43.20
+Gross sales Drink           46.80
+Gross sales Main course    178.80
+Revenue after discounts: 255.36
+
+Reloaded menu items: 9, customers: 3
+[C2] Loyalty   Ben Fischer        spent    80.64  10% discount  points 80
+Burger stock after reload: 18</pre>
+<p>Revenue is 89.60 + 80.64 + 85.12 = 255.36, and only paid orders are counted (the open and cancelled orders are excluded). The burger stock of 18 after reload reflects 12 burgers sold from 30. All 18 tests pass, and the interactive mode was smoke-tested through standard input (new order, add item, a rejected over-stock request, advance, receipt, save).</p>
+
+<h2>5. Challenges and Solutions</h2>
+<table class="data">
+<tr><th style="width:32%">Challenge</th><th>Solution and reasoning</th></tr>
+<tr><td>Two independent rule axes: dish type decides VAT and prep time, customer type decides the discount.</td><td>Two separate hierarchies, joined only inside <code>Order</code>. A subclass per combination (a "loyalty drink") would multiply classes; separating the axes keeps the count additive.</td></tr>
+<tr><td>Pricing rules are likely to change and to be shared between customer types.</td><td>Extracted <code>DiscountPolicy</code> as a strategy instead of putting arithmetic into each <code>Customer</code> subclass. Putting the arithmetic in each <code>Customer</code> subclass would have duplicated the percentage logic.</td></tr>
+<tr><td>Stock must stay correct when operations fail or orders are cancelled.</td><td>Stock is reserved at the moment an item is added, and a failed <code>take()</code> throws before any line is created. A test checks that a refused request leaves stock and lines unchanged. Cancelling restocks every line.</td></tr>
+<tr><td>Rounding errors in totals and VAT.</td><td>Integer cents throughout; VAT is computed per line from gross prices and rounded once. Expected values in the tests were worked out by hand (for example 23.80 at 7% contains 1.56).</td></tr>
+<tr><td>Illegal order transitions would otherwise be checked in many places.</td><td>One enum defines the successor of each state, and <code>Order</code> is the only class that changes status.</td></tr>
+<tr><td>Faults found while verifying. My first test run had two failures, and the first demo ended an order in SERVED instead of PAID.</td><td>Both test failures were wrong expectations written by me (a stock count that ignored a second order, and a miscount of vegetarian dishes); the application was right. The demo script was fixed so it pays the order it claims to. The receipt also printed "-0.00" for no discount, which I corrected.</td></tr>
+<tr><td>No external test framework available offline.</td><td>A small <code>TestRunner</code> with a <code>check</code> helper and a non-zero exit code on failure, so it still works in a CI script.</td></tr>
+</table>
+
+<h2>6. Conclusion and Future Work</h2>
+<p>The project delivers a working, tested restaurant ordering system in which type-specific behaviour lives in subclasses and strategies, shared rules live once in the base class or the service, and failures are explicit exceptions. The best evidence for the design is that <code>Order</code> and <code>Restaurant</code> contain no type checks, yet the same basket produces three different totals and different preparation times through dispatch alone.</p>
+<p><b>Limitations.</b> I would be cautious about overstating the result, so these are the known weaknesses:</p>
+<ul>
+<li><b>Open orders are not saved.</b> Only menu, stock, customers and paid-order totals are persisted. The ledger is written but never read back, so order history and the sales report are lost on restart. CSV was a pragmatic choice that a database would avoid.</li>
+<li><b>Order ids restart</b> at O001 after loading, so ids are not unique across sessions.</li>
+<li><b>Single user, no concurrency control.</b> Two waiters ordering the last portion at once would need synchronisation or database transactions.</li>
+<li><b>Stock is held at the moment of adding</b>, so a forgotten open order blocks stock indefinitely. There is no timeout.</li>
+<li><b>Fixed pricing data.</b> VAT rates, thresholds and percentages are constants in code, not configuration, and the 7%/19% rates reflect one country's rules.</li>
+<li><b>Tests cover model and service</b>; the console menu is verified only by a manual smoke test.</li>
+<li><b>No table, kitchen or tip model</b>, so the system covers ordering and payment, not a full restaurant workflow.</li>
+</ul>
+<p><b>Future work.</b> In priority order: (1) replace CSV with an SQLite database through JDBC, storing orders, history and unique ids; (2) move discount and VAT settings into a configuration file; (3) add tables, split bills and tips; (4) add a JavaFX or web front end, which should need no change to the service layer; (5) move to Maven with JUnit 5 for standard tooling and coverage reports.</p>
+
+</body></html>
